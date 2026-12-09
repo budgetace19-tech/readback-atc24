@@ -1,0 +1,75 @@
+# Readback for ATC24
+
+Listens to your ATC24 voice channel, writes down what the controller says, and shows what you need to do in plain words.
+
+- **Live ATC:** your instructions as airport signs, what to say back, and a log of every call
+- **10-minute learning:** for the airport you leave from and the one you are going to
+- **Callsigns:** type `EZY1581` or `HARD1581`, it knows they are the same flight
+- **Flight plan maker:** route on a map, and a `/createflightplan` command to copy
+- **FlightEye:** one click opens the real [flighteye.org](https://flighteye.org) beside Readback
+- **Live map (optional):** a simple map of everyone flying, with ATC on duty
+
+Fan-made. Not run by ATC24, FlightEye, Roblox or Discord. For the game only, never for real flying.
+
+## Try it on your computer
+
+You need [Node](https://nodejs.org) 18 or newer. In this folder, run:
+
+```bash
+node server.mjs
+```
+
+Open http://localhost:5173 and press **Preview on this computer**. The live map works straight away.
+
+## Put it on GitHub
+
+1. Make a new public repository on GitHub and upload everything in this folder, with `index.html` at the top level.
+2. In the repository, open **Settings > Pages**. Choose **Deploy from a branch**, pick `main` and `/ (root)`, then save.
+3. After a minute your site is at `https://YOURNAME.github.io/YOURREPO/`.
+
+### Turn on Discord sign-in
+
+1. Open the [Discord Developer Portal](https://discord.com/developers/applications) and make a new application.
+2. Open **OAuth2**. Under **Redirects** add your site address exactly, with the `/` at the end. To test sign-in on your computer, also add `http://localhost:5173/`.
+3. Turn on **Public Client** if you see it.
+4. Copy the **Client ID** into `discordClientId` in `config.js`.
+
+Never put the client secret in this project. It is not needed.
+
+### Optional: turn on the live map
+
+You can skip this. FlightEye, Live ATC and the flight plan maker all work without it.
+
+ATC24's live data does not let other websites read it directly, so a small free relay passes it on.
+
+1. Make a free [Cloudflare](https://dash.cloudflare.com) account and create a Worker.
+2. Replace its code with everything in `worker/worker.js` and deploy it.
+3. Copy its address into `liveDataUrl` in `config.js`.
+
+ATC24 can change or limit this data. Check their rules for developers before you share the site widely.
+
+## How to use it
+
+1. Open `discord.com/app` in a Chrome or Edge tab and join the ATC voice channel there.
+2. In Readback press **Start listening**, choose that tab, and turn on **Also share tab audio**.
+3. Stay muted until the panel turns green.
+4. Do the same for the airport you are going to, for example while cruising. Pick it in the list first, so the time counts for the right airport.
+
+## Good to know
+
+- **Discord sign-in does not let a website hear a voice channel.** Discord has no permission for that. The sound comes from the tab you share.
+- **What learning does.** In the 10 minutes it learns how long this controller pauses, how loud they are, and which runways and taxiways they use. It uses the pauses and loudness to split calls correctly. It does not retrain the speech model. Learning is kept for 6 hours and starts again if live data shows a new controller.
+- **Privacy.** Sound is turned into text in your browser. It is not saved or uploaded. Other people are in the channel, so check that the server's rules allow live captions.
+- **Why FlightEye opens in its own window.** Its owners have blocked other websites from showing it inside a page. If they ever allow your site, it can be moved inside.
+- **It can mishear.** If you are unsure, ask ATC to say again.
+- **The sign-in is a front door, not a lock.** On a GitHub site all code is public, so it cannot truly keep someone out.
+
+## Tests
+
+```bash
+node --test tests/
+```
+
+## Credits
+
+Airport, waypoint and flight plan facts were checked against ATC24's live feed and these community projects: [atc24radar](https://github.com/t-arpin/atc24radar), [24SPY](https://github.com/tiaguinho2009/24SPY), [ATC-24 Flight Plan Generator](https://github.com/DragonFishLIVE/atc24flightplangenerator.github.io). Map positions are approximate. Speech recognition uses [Whisper](https://huggingface.co/onnx-community/whisper-base.en) through [Transformers.js](https://github.com/huggingface/transformers.js).
