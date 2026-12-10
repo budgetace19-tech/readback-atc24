@@ -84,8 +84,8 @@ export class Listener {
     if (!navigator.mediaDevices?.getDisplayMedia) throw new Error('This browser cannot share tab sound. Open this site in Chrome or Edge on a computer.');
     let stream;
     try {
-      stream = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false, suppressLocalAudioPlayback: false }, systemAudio: 'include' });
-    } catch { throw new Error('Nothing was shared. Press Start listening and pick your Discord tab.'); }
+      stream = await navigator.mediaDevices.getDisplayMedia({ video: globalThis.readbackApp ? { frameRate: 1 } : true, audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false, suppressLocalAudioPlayback: false }, systemAudio: 'include' });
+    } catch { throw new Error(globalThis.readbackApp ? 'I am not allowed to hear this computer yet. On a Mac open System Settings, Privacy & Security, Screen & System Audio Recording, turn on Readback under System Audio Recording Only, then open Readback again.' : 'Nothing was shared. Press Start listening and pick your Discord tab.'); }
     if (!stream.getAudioTracks().length) {
       stream.getTracks().forEach((t) => t.stop());
       throw new Error('That share had no sound. Try again, pick the Discord tab and turn on "Also share tab audio".');

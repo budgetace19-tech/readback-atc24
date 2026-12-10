@@ -9,7 +9,7 @@
 <link rel="icon" href="icon.svg">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;700;800&display=swap">
-<link rel="stylesheet" href="css/style.css?v=88c43896">
+<link rel="stylesheet" href="css/style.css?v=be8bd4be">
 </head>
 <body>
 <header class="top">
@@ -18,6 +18,7 @@
     <button data-view="live">Live ATC</button>
     <button data-view="plan">Flight plan</button>
     <button data-view="eye" id="tab-map">Live map</button>
+    <a class="get" href="#get">Get the app</a>
     <a id="flighteye" href="https://flighteye.org/flighteye/" target="flighteye" rel="noopener" aria-label="FlightEye, opens in its own window">FlightEye <span aria-hidden="true">↗</span></a>
   </nav>
   <div id="account" hidden><span id="who"></span><button class="link" id="signout">Sign out</button></div>
@@ -30,6 +31,7 @@
     <p>Readback listens to your ATC24 voice channel, writes down each call, and shows your instructions in plain words.</p>
     <button class="btn discord" id="signin">Sign in with Discord</button>
     <button class="btn quiet" id="preview" hidden>Preview on this computer</button>
+    <button class="btn quiet get" type="button">Get the app</button>
     <p class="msg" id="signin-msg" role="status"></p>
     <p class="small">Discord only shares your name and picture. Readback cannot read your messages or join channels.</p>
   </div>
@@ -44,6 +46,11 @@
 <section id="v-start" class="narrow" hidden>
   <h1>Your flight</h1>
   <form id="start-form">
+    <div id="s-find" hidden>
+      <label for="s-pilot">Roblox username</label>
+      <div class="join"><input id="s-pilot" autocomplete="off" spellcheck="false" aria-describedby="s-found"><button type="button" class="btn quiet" id="s-find-btn">Find me</button></div>
+      <p class="hint" id="s-found" role="status"></p>
+    </div>
     <label for="s-call">Callsign</label>
     <input id="s-call" class="big" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="EZY1581" required aria-describedby="s-hear">
     <p class="hint" id="s-hear">Type it either way: EZY1581 or HARD1581.</p>
@@ -65,11 +72,13 @@
   </div>
   <div class="cols">
     <div class="main">
+      <section id="me" class="me" aria-label="Your plane"></section>
       <div id="now" class="now" aria-live="polite"></div>
       <section id="next" class="next" aria-labelledby="next-h"></section>
       <div class="controls">
         <button class="btn" id="listen">Start listening</button>
         <button class="btn quiet" id="practice">Practice</button>
+        <button class="btn quiet" id="pops" aria-pressed="false">Turn on pop-ups</button>
         <div class="meter" id="meter" hidden><i></i></div>
         <p class="msg" id="l-msg" role="status"></p>
       </div>
@@ -91,7 +100,7 @@
         <p class="hint">Downloaded once, then kept by your browser.</p>
         <label for="file">Read a recording</label>
         <input id="file" type="file" accept="audio/*,video/*">
-        <p class="hint">Use this to check that it works. It does not count toward the 10 minutes.</p>
+        <p class="hint">Use this to check that it works. It does not count toward the green light.</p>
       </details>
     </div>
   </div>
@@ -148,7 +157,12 @@
 
 <dialog id="before">
   <h2>Before you listen</h2>
-  <ol>
+  <ol id="in-app" hidden>
+    <li>Join the ATC voice channel in Discord, the normal way.</li>
+    <li>Press Start. The first time, your Mac asks if Readback may hear the computer's sound. Allow it. It never sees your screen.</li>
+    <li>Turn the game sound down a little, because I hear everything your computer plays. Stay muted until Readback says you are ready.</li>
+  </ol>
+  <ol id="in-web">
     <li>Open <b>discord.com/app</b> in a Chrome or Edge tab and join the ATC voice channel there.</li>
     <li>Press Choose tab, pick that Discord tab, and turn on <b>Also share tab audio</b>.</li>
     <li>Stay muted until Readback says you are ready.</li>
@@ -156,7 +170,16 @@
   <p>Sound is turned into text on this computer. It is not recorded or uploaded. Other people are in that channel, so check that the server's rules allow live captions.</p>
   <div class="controls"><button class="btn" id="go">Choose tab</button><button class="btn quiet" id="nogo">Cancel</button></div>
 </dialog>
-<script type="importmap">{"imports":{"./config.js":"./config.js?v=88c43896","./js/atc.js":"./js/atc.js?v=88c43896","./js/chart.js":"./js/chart.js?v=88c43896","./js/data.js":"./js/data.js?v=88c43896","./js/discord.js":"./js/discord.js?v=88c43896","./js/fixes.js":"./js/fixes.js?v=88c43896","./js/guide.js":"./js/guide.js?v=88c43896","./js/listener.js":"./js/listener.js?v=88c43896","./js/live.js":"./js/live.js?v=88c43896","./js/map.js":"./js/map.js?v=88c43896","./js/trip.js":"./js/trip.js?v=88c43896","./js/whisper-worker.js":"./js/whisper-worker.js?v=88c43896"}}</script>
-<script type="module" src="js/app.js?v=88c43896"></script>
+<dialog id="get">
+  <h2>Get the Readback app</h2>
+  <p>The app finds your plane, stand and ATIS by itself, hears Discord without sharing a tab, and shows pop-ups with what to say on top of your game.</p>
+  <div class="controls"><a class="btn" href="https://github.com/budgetace19-tech/readback-atc24/releases/latest/download/Readback-Mac.zip">Download for Mac</a><a class="btn" href="https://github.com/budgetace19-tech/readback-atc24/releases/latest/download/Readback-Windows.zip">Download for Windows</a></div>
+  <p><b>Mac</b> (with an Apple chip): open the zip, then move Readback to Applications and open it. If your Mac says it cannot check the app, press Done, open System Settings, choose Privacy &amp; Security, scroll down and press Open Anyway.</p>
+  <p><b>Windows:</b> right-click the zip, choose Extract All, then open Readback.exe in the new folder. If Windows warns you, press More info, then Run anyway.</p>
+  <p class="small">The warning appears because the app is fan-made and not registered with Apple or Microsoft. Only download it from this page.</p>
+  <button class="btn quiet" id="noget">Close</button>
+</dialog>
+<script type="importmap">{"imports":{"./config.js":"./config.js?v=be8bd4be","./js/atc.js":"./js/atc.js?v=be8bd4be","./js/chart.js":"./js/chart.js?v=be8bd4be","./js/data.js":"./js/data.js?v=be8bd4be","./js/discord.js":"./js/discord.js?v=be8bd4be","./js/fixes.js":"./js/fixes.js?v=be8bd4be","./js/guide.js":"./js/guide.js?v=be8bd4be","./js/listener.js":"./js/listener.js?v=be8bd4be","./js/live.js":"./js/live.js?v=be8bd4be","./js/map.js":"./js/map.js?v=be8bd4be","./js/me.js":"./js/me.js?v=be8bd4be","./js/notify.js":"./js/notify.js?v=be8bd4be","./js/stands.js":"./js/stands.js?v=be8bd4be","./js/trip.js":"./js/trip.js?v=be8bd4be","./js/whisper-worker.js":"./js/whisper-worker.js?v=be8bd4be"}}</script>
+<script type="module" src="js/app.js?v=be8bd4be"></script>
 </body>
 </html>

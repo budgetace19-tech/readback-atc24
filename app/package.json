@@ -1,0 +1,1 @@
+{ "name": "readback", "productName": "Readback", "version": "1.0.0", "description": "Hears ATC24 and tells you what to do and what to say.", "main": "main.mjs", "type": "module", "private": true }

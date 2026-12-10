@@ -4,7 +4,9 @@ import { FIXES } from './fixes.js';
 import { parseCallsign, understand, learn, carryOver, newProfile, tuning } from './atc.js';
 import { finishSignIn, signIn, signOut, returnUrl } from './discord.js';
 import { Listener } from './listener.js';
-import { hasLive, live, refreshPlanes, refreshAtc, findPlane, controllersAt, nearest } from './live.js';
+import { app, hasLive, live, refreshPlanes, refreshAtc, controllersAt, nearest } from './live.js';
+import { findMe, maybeMe, where, freeStand, hasStands, moveOn, readPlan, isMyPlan } from './me.js';
+import { pop, popsOn, setPops } from './notify.js';
 import { STEPS, MAIN, advance, station, centerStation, arrivedAt } from './guide.js';
 import { stopsOn, light, enough, progress, isQuiet, follow, newFollow, stationKey, spot, MINUTE } from './trip.js';
 import { FlightMap, suggestRoute } from './map.js';
@@ -23,7 +25,7 @@ const clock = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStar
 const place = (icao) => AIRPORTS[icao]?.name || icao;
 
 let user = null, cs = null, view = '', listening = false, starting = false, lastSound = 0, started = 0, current = null, lastMine = 0, show = 'all', picked = null;
-let flight = { call: '', from: 'IRFD', to: 'IPPH', type: '', rules: 'IFR', level: '', route: '', ...load('rb.flight', {}) };
+let flight = { call: '', from: 'IRFD', to: 'IPPH', type: '', rules: 'IFR', level: '', route: '', pilot: '', ...load('rb.flight', {}) };
 let hearing = flight.from, following = newFollow(), extra = []; // which controller's voice channel we are in: an airport or a Center
 const stops = () => stopsOn(flight, extra);
 const stopName = (k) => stops().find((s) => s.key === k)?.name || place(k);
@@ -34,6 +36,9 @@ const keepGuide = () => { if (!beforePractice) save('rb.guide', guide); };
 let profiles = load('rb.profiles', {});
 for (const [k, p] of Object.entries(profiles)) if (Date.now() - p.at > KEEP_HOURS * 36e5) delete profiles[k];
 const profile = (icao) => (profiles[icao] ??= newProfile());
+/** Your plane in the live data, and where it is. */
+let here = null, hereFor = '', lastCall = 0;
+const mine = () => findMe(live.planes, cs, flight.pilot);
 const lightOf = (k) => light(profile(k), { here: k === hearing, listening });
 const WORD = { red: 'Not ready', yellow: 'Working', green: 'Ready' };
 const lamp = (c, word = WORD[c]) => h('span', { class: `lamp ${c}` }, word);
@@ -48,7 +53,7 @@ function go(v) {
   $('tabs').hidden = !inside; $('account').hidden = !user;
   for (const b of $('tabs').children) { if (b.dataset.view === v) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); }
   if (user) $('who').replaceChildren(...[user.picture && h('img', { src: user.picture, alt: '' }), h('span', {}, user.name)].filter(Boolean));
-  if (v === 'start') { $('s-call').value = flight.call; $('s-from').value = flight.from; $('s-to').value = flight.to; hearCall(); }
+  if (v === 'start') { $('s-call').value = flight.call; $('s-from').value = flight.from; $('s-to').value = flight.to; $('s-pilot').value = flight.pilot; hearCall(); findMeNow(); }
   if (v === 'live') drawLive();
   if (v === 'plan') openPlan();
   if (v === 'eye') openEye();
@@ -72,24 +77,38 @@ function hearCall() {
   $('s-hear').textContent = c ? (c.known ? (c.game !== c.radio ? `ATC may say “${c.radio} ${c.number}” or “${c.game} ${c.number}”. I listen for both.` : `ATC will say “${c.spoken}”.`) : `ATC will say “${c.spoken}”.`) : 'Type it either way: EZY1581 or HARD1581.';
   return c;
 }
+/** Looks the Roblox name up in the game and fills in the rest. */
+let looked = 0;
+async function findMeNow() {
+  const name = $('s-pilot').value.trim(), msg = $('s-found'); $('s-find').hidden = !hasLive; if (!hasLive) return;
+  if (!name) { msg.textContent = 'With this I can find your flight by myself.'; return; }
+  const turn = ++looked; if (Date.now() - live.at > 8000) { msg.textContent = 'Looking for you in the game.'; await refreshPlanes(); }
+  if (turn !== looked) return;
+  const p = findMe(live.planes, null, name), w = where(p);
+  if (!p) { msg.textContent = live.error || `${name} is not flying right now. Type your callsign, or join the game and try again.`; return; }
+  $('s-call').value = p.callsign.replace('-', ' '); hearCall(); flight.type = p.type;
+  if (w.at && !w.air) { if ($('s-to').value === w.icao) $('s-to').value = $('s-from').value; $('s-from').value = w.icao; }
+  msg.textContent = `Found you: ${p.callsign.replace('-', ' ')}, ${p.type}. ${w.text}.`;
+}
+$('s-find-btn').addEventListener('click', () => { live.at = 0; findMeNow(); });
+$('s-pilot').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); live.at = 0; findMeNow(); } });
 $('s-call').addEventListener('input', () => { hearCall(); $('s-msg').textContent = ''; });
 $('start-form').addEventListener('submit', (e) => {
   e.preventDefault();
   const c = hearCall();
   if (!c) { $('s-msg').textContent = 'Enter an airline and a number, like EZY1581.'; $('s-call').focus(); return; }
   if ($('s-from').value === $('s-to').value) { $('s-msg').textContent = 'Pick two different airports.'; return; }
-  setFlight({ call: c.spoken, from: $('s-from').value, to: $('s-to').value }); go('live');
+  setFlight({ call: c.spoken, from: $('s-from').value, to: $('s-to').value, pilot: $('s-pilot').value.trim() }); go('live'); poll();
 });
 $('edit-flight').addEventListener('click', () => go('start'));
 function setFlight(f) {
   if ((f.from && f.from !== flight.from) || (f.to && f.to !== flight.to)) { if (f.route === undefined) f.route = ''; hearing = f.from || flight.from; following = newFollow(); extra = []; guide = freshGuide(); beforePractice = null; keepGuide(); }
-  if (f.call && f.call !== flight.call) current = null;
+  if (f.call && f.call !== flight.call) { current = null; here = null; }
   flight = { ...flight, ...f }; cs = parseCallsign(flight.call); save('rb.flight', flight);
   if (!stops().some((s) => s.key === hearing)) hearing = flight.from;
 }
 function whereAmI() {
-  const p = findPlane(cs);
-  if (p) { const n = nearest(p); return n.distance < 4500 && p.ground ? [place(n.icao), `${n.icao}, from live data`] : [p.ground ? 'On the ground' : 'In the air', `Nearest airport: ${place(n.icao)}`]; }
+  const w = where(mine()); if (w) return [w.text, w.at ? `${w.icao}, from your plane` : `Nearest airport: ${place(w.icao)}`];
   const s = stops().find((x) => x.key === hearing); return [stopName(hearing), s?.freq ? `${hearing}, frequency ${s.freq}` : hearing];
 }
 
@@ -99,7 +118,7 @@ const listener = new Listener({
   level: (v) => { $('meter').firstElementChild.style.width = `${Math.min(100, v * 500)}%`; if (v > 0.006) lastSound = Date.now(); },
   progress: (a, b) => say(`Downloading the speech model: ${Math.round(a / 1e6)} of ${Math.round(b / 1e6)} MB`),
   ready: () => say(''), busy: () => {},
-  ended: () => { listening = false; say('Sharing stopped. Press Start listening to carry on.', true); drawLive(); },
+  ended: () => { listening = false; say(app ? 'I cannot hear this computer. Check the sound permission for Readback, then press Start listening. On a Mac it is in System Settings, Privacy & Security, Screen & System Audio Recording.' : 'Sharing stopped. Press Start listening to carry on.', true); drawLive(); },
   error: (m) => say(m, true),
 });
 function say(t, bad) { $('l-msg').textContent = t; $('l-msg').classList.toggle('bad', !!bad); }
@@ -141,6 +160,7 @@ function handle(text, info = {}) {
     const left = current ? carryOver([...current.earlier, ...current.items.filter((_, i) => !current.done.has(i))], r.items) : [];
     current = { earlier: r.who === 'you' ? left : current ? [...current.earlier, ...current.items.filter((_, i) => !current.done.has(i) )].filter((i) => i.kind !== 'info').slice(-4) : [], ...r, done: new Set(), practice: info.practice };
   }
+  const stepWas = guide.step;
   if (r.who === 'you' && r.items.length) {
     if ((info.practice || info.file) && !beforePractice) beforePractice = { ...guide };
     for (const it of r.items) {
@@ -154,6 +174,11 @@ function handle(text, info = {}) {
     guide.step = advance(guide.step, r.items, { speaking: { from: flight.from, origin: centerOf(flight.from)?.airports[0], dest: centerOf(flight.to)?.airports[0] } }); keepGuide();
   }
   if (r.items.some((i) => i.kind === 'disregard') && r.who === 'you') current = null;
+  if (!info.file && r.items.length && (r.who === 'you' || r.who === 'maybe')) {
+    lastCall = Date.now();
+    pop({ title: r.who === 'you' ? 'ATC is talking to you' : 'This may be for you', todo: r.items.map((i) => (/[.!?]$/.test(i.do) ? i.do : `${i.do}.`)).join(' '), say: r.readback || '' });
+    if (guide.step !== stepWas) popStep(11000);
+  }
   drawNow(); drawLog(); drawLearn();
 }
 
@@ -163,14 +188,28 @@ const NATO = 'Alpha Bravo Charlie Delta Echo Foxtrot Golf Hotel India Juliett Ki
 const say1 = (v) => String(v || '').trim().toUpperCase().replace(/[A-Z]/g, (c) => `${NATO[c.charCodeAt(0) - 65]} `).trim();
 const staffed = (icao, pos) => (live.controllers.length ? (pos === 'CTR' ? live.controllers.some((c) => c.airport === centerOf(icao)?.code && c.holder) : live.controllers.some((c) => c.airport === icao && c.position === pos && c.holder)) : undefined);
 const FILLS = { type: 'Aircraft', stand: 'Your stand', atis: 'ATIS letter', point: 'Holding point', atisTo: 'Arrival ATIS letter', exit: 'Taxiway you are on', standTo: 'Stand you want' };
-function drawNext() {
-  if (!cs) return;
+/** Everything the current step needs: who to call, and what is already known. */
+function facts() {
   const s = STEPS.find((x) => x.id === guide.step) || STEPS[0], i = MAIN.indexOf(s), side = flight[s.at[0]], centers = stops().filter((x) => x.freq).map((x) => x.key);
   const st = s.id === 'cruise' ? centerStation(centers.includes(guide.center) && guide.center !== centers[0] ? guide.center : centers[1] || centers[0]) : station(side, s.at[1], staffed);
-  const auto = { atis: live.atis[flight.from]?.letter, atisTo: live.atis[flight.to]?.letter };
-  const f = { st, cs: cs.spoken, toName: place(flight.to), type: flight.type, rules: flight.rules, level: flight.level, climb: guide.climb,
-    stand: say1(guide.stand), atis: say1(guide.atis || auto.atis), atisTo: say1(guide.atisTo || auto.atisTo), point: say1(guide.point), exit: say1(guide.exit), standTo: say1(guide.standTo),
+  // Filled in from your plane and the ATIS. Anything you type yourself wins.
+  const w = where(mine()), home = w && w.at && !w.air && w.icao === flight.from, away = w && w.at && !w.air && w.icao === flight.to;
+  const auto = { atis: live.atis[flight.from]?.letter, atisTo: live.atis[flight.to]?.letter, stand: home && w.sure && /^\d/.test(w.stand) ? w.stand : '', point: home && w.speed < 4 && /\d/.test(w.way) ? w.way : '',
+    exit: away ? w.way : '', standTo: i >= 9 ? freeStand(flight.to, live.planes, w) : '' };
+  const f = { st, cs: cs.spoken, toName: place(flight.to), type: flight.type || mine()?.type || '', rules: flight.rules, level: flight.level, climb: guide.climb, apron: !hasStands(flight.from), apronTo: !hasStands(flight.to),
+    stand: say1(guide.stand || auto.stand), atis: say1(guide.atis || auto.atis), atisTo: say1(guide.atisTo || auto.atisTo), point: say1(guide.point || auto.point), exit: say1(guide.exit || auto.exit), standTo: say1(guide.standTo || auto.standTo),
     depRwy: spokenRwy(guide.depRwy || live.atis[flight.from]?.dep?.split(' ')[0] || AIRPORTS[flight.from].runways[0]), arrRwy: spokenRwy(guide.arrRwy || live.atis[flight.to]?.arr?.split(' ')[0] || AIRPORTS[flight.to].runways[0]) };
+  return { s, i, side, st, auto, f };
+}
+/** A pop-up for the step you are now on. */
+function popStep(after = 0) {
+  if (!cs) return;
+  const { s, f, st } = facts(), freq = /[\d.]{6,}$/.exec(st.channel)?.[0];
+  pop({ title: `Next: ${s.title}`, todo: s.say ? `Call ${st.name}${freq ? ` on ${freq}` : ''}.` : s.how, say: s.say ? s.say(f).replace(/[[\]]/g, '') : '' }, after);
+}
+function drawNext() {
+  if (!cs) return;
+  const { s, i, side, st, auto, f } = facts();
   // With no Ground or Tower, Center may be covering the airport: then its light is the one that matters.
   const key = hearing === centerOf(side)?.code && s.at[1] !== 'CTR' ? hearing : st.key, c = key && lightOf(key);
   const focus = document.activeElement?.id;
@@ -182,7 +221,7 @@ function drawNext() {
     h('h3', {}, s.title), h('p', { class: 'how' }, s.how),
     s.say && c !== 'green' && (i === 0 || key !== hearing) ? h('p', { class: 'status' }, lamp(c), h('span', {}, i === 0 ? 'Wait for the green light before you call.' : `You are not on ${st.name} yet. Change voice channel when ATC tells you.`)) : '',
     s.say ? h('div', { class: 'phrase' }, h('span', {}, 'Say this'), phrase()) : '',
-    s.needs ? h('div', { class: 'fills' }, s.needs.map((k) => { const el = h('input', { id: `fill-${k}`, autocomplete: 'off', placeholder: auto[k] || '', maxlength: k === 'type' ? 30 : 4, list: k === 'type' ? 'types' : undefined, onchange: (e) => { const v = e.target.value.trim(); if (k === 'type') setFlight({ type: v }); else { guide[k] = v; keepGuide(); } setTimeout(drawNext); } }); el.value = k === 'type' ? flight.type : guide[k]; return h('div', {}, h('label', { for: `fill-${k}` }, FILLS[k]), el); })) : '',
+    s.needs ? h('div', { class: 'fills' }, s.needs.filter((k) => !(k === 'stand' && f.apron) && !(k === 'standTo' && f.apronTo)).map((k) => { const el = h('input', { id: `fill-${k}`, autocomplete: 'off', placeholder: auto[k] || '', maxlength: k === 'type' ? 30 : 4, list: k === 'type' ? 'types' : undefined, onchange: (e) => { const v = e.target.value.trim(); if (k === 'type') setFlight({ type: v }); else { guide[k] = v; keepGuide(); } setTimeout(drawNext); } }); el.value = k === 'type' ? flight.type || mine()?.type || '' : guide[k]; return h('div', {}, h('label', { for: `fill-${k}` }, FILLS[k]), el); })) : '',
     s.hear ? h('div', { class: 'expect' }, h('span', {}, 'ATC will say something like'), h('p', {}, s.hear(f))) : '',
     s.say ? h('p', { class: 'small' }, `Voice channel: ${st.channel}. ${st.offline ? 'Nobody is on duty there right now.' : st.covering ? `${st.name} is covering for the controller below.` : st.tip}`) : '',
     h('div', { class: 'controls' }, i > 0 ? h('button', { class: 'btn quiet', onclick: go1(MAIN[i - 1].id) }, 'Back') : '',
@@ -242,6 +281,57 @@ function drawLearn() {
   }));
   if (focus) document.querySelector(`[data-ap="${focus}"]`)?.focus();
 }
+/** The card about your plane and the ATIS. */
+function drawMe() {
+  const box = $('me'), p = mine(), w = where(p), busy = box.contains(document.activeElement) && document.activeElement.tagName === 'INPUT'; if (busy) return;
+  if (!hasLive) { box.replaceChildren(h('p', {}, h('b', {}, 'Want me to find your plane, your stand and the ATIS? '), 'Only the app can do that. ', h('a', { href: '#get', onclick: (e) => { e.preventDefault(); $('get').showModal(); } }, 'Get the app'))); return; }
+  const dep = MAIN.findIndex((x) => x.id === guide.step) < 5 && guide.step !== 'around', k = dep ? flight.from : flight.to, a = live.atis[k];
+  const atis = a ? h('div', { class: 'atis' }, h('span', { class: 'sign info' }, a.letter), h('p', {}, h('b', {}, `${place(k)} ATIS, information ${NATO[a.letter.charCodeAt(0) - 65] || a.letter}`), h('br'), `${dep ? `Take off from runway ${a.dep || '?'}` : `Land on runway ${a.arr || '?'}`}${a.wind ? `, ${a.wind}` : ''}${a.pressure ? `, ${a.pressure}` : ''}`)) : '';
+  if (!live.at) { box.replaceChildren(h('p', {}, live.error ? `${live.error} Trying again.` : 'Looking for your plane.')); return; }
+  if (p) {
+    const wrong = w.at && !w.air && guide.step === 'clearance' && w.icao !== flight.from;
+    box.replaceChildren(h('div', { class: 'me-top' }, h('div', {}, h('h2', {}, w.text), h('p', { class: 'small' }, `${p.callsign.replace('-', ' ')}, ${p.type}, flown by ${p.pilot}. ${w.air ? `${Math.max(0, Math.round(p.alt)).toLocaleString('en-US')} feet, ${Math.round(p.speed)} knots.` : w.stand && !w.sure ? 'Check the number painted at your stand.' : ''}`)),
+      h('a', { class: 'btn quiet', href: `https://flighteye.org/flighteye/#${encodeURIComponent(p.callsign)}`, target: 'flighteye', rel: 'noopener' }, 'See it on FlightEye')), atis,
+      wrong ? h('p', { class: 'warn' }, `Your plane is at ${place(w.icao)}, but your flight starts at ${place(flight.from)}. `, h('button', { class: 'link', onclick: () => { setFlight({ from: w.icao, to: flight.to === w.icao ? flight.from : flight.to, route: '' }); drawLive(); } }, `Start from ${place(w.icao)}`)) : '');
+    return;
+  }
+  const near = maybeMe(live.planes, cs);
+  box.replaceChildren(h('h2', {}, `${cs.spoken} is not in the game yet`), h('p', { class: 'small' }, live.error || (near.length ? 'Is one of these you?' : 'Join the game with this callsign, or tell me your Roblox username.')),
+    near.length ? h('div', { class: 'controls' }, near.map((x) => h('button', { class: 'btn quiet', onclick: () => { setFlight({ call: x.callsign.replace('-', ' '), pilot: x.pilot, type: x.type }); drawLive(); } }, `${x.callsign.replace('-', ' ')}, ${x.type}`))) : '',
+    h('form', { class: 'join', onsubmit: (e) => { e.preventDefault(); const v = e.target.elements[0].value.trim(); document.activeElement.blur(); setFlight({ pilot: v }); const me = findMe(live.planes, null, v); if (me) setFlight({ call: me.callsign.replace('-', ' '), type: me.type }); drawLive(); if (v && !me) say(`${v} is not flying right now. I will keep looking.`); } }, Object.assign(h('input', { 'aria-label': 'Roblox username', placeholder: 'Roblox username', autocomplete: 'off', spellcheck: 'false' }), { value: flight.pilot }), h('button', { class: 'btn quiet' }, 'Find me')), atis);
+}
+/** Called after every live update: follows your plane and watches the ATIS. */
+let lastAtis = {};
+function track() {
+  const p = mine(), now = where(p), stepWas = guide.step;
+  if (now && !beforePractice) {
+    if (hereFor !== p.callsign) { here = null; hereFor = p.callsign; }
+    if (p.type && !flight.type) setFlight({ type: p.type });
+    guide.step = moveOn(guide.step, here, now, flight); here = now;
+    if (guide.step !== stepWas) { keepGuide(); popStep(Date.now() - lastCall < 12000 ? 9000 : 0); }
+  }
+  for (const k of [flight.from, flight.to]) {
+    const a = live.atis[k], was = lastAtis[k], dep = k === flight.from, early = MAIN.findIndex((x) => x.id === guide.step) < 5;
+    if (a && was && was !== a.letter && dep === early && guide.step !== 'done') pop({ title: `New ATIS at ${place(k)}: information ${NATO[a.letter.charCodeAt(0) - 65] || a.letter}`, todo: `${dep ? `Take off from runway ${a.dep || '?'}` : `Land on runway ${a.arr || '?'}`}${a.wind ? `, ${a.wind}` : ''}.` }, 1);
+    if (a) lastAtis[k] = a.letter;
+  }
+}
+/** A flight plan was filed in Discord. If it is yours, use it. */
+function filed(d) {
+  const p = readPlan(d); if (!p || !user || !isMyPlan(d, cs, flight.pilot) || MAIN.findIndex((x) => x.id === guide.step) > 1) return;
+  const same = ['from', 'to', 'level', 'rules', 'type', 'route'].every((k) => p[k] === flight[k]); if (same) return;
+  // Some pilots file a radio callsign that differs from the one in the game. The Roblox name still finds the plane.
+  setFlight({ ...p, pilot: flight.pilot || String(d.robloxName || '').slice(0, 40) });
+  if (view === 'live') drawLive(); if (view === 'plan') openPlan();
+  say(`I loaded the flight plan you filed: ${place(p.from)} to ${place(p.to)}${p.level ? `, flight level ${p.level}` : ''}.`);
+  pop({ title: 'Your flight plan is loaded', todo: `${place(p.from)} to ${place(p.to)}${p.level ? `, flight level ${p.level}` : ''}.` }); popStep(6000);
+}
+app?.onPlan(filed);
+function drawPops() { const on = popsOn(); $('pops').setAttribute('aria-pressed', String(on)); $('pops').textContent = on ? 'Pop-ups are on' : 'Turn on pop-ups'; }
+$('pops').addEventListener('click', async () => {
+  const on = !popsOn(), bad = await setPops(on); drawPops(); say(bad, !!bad);
+  if (on && !bad) popStep();
+});
 function drawTop() {
   const [a, how] = whereAmI();
   $('l-call').textContent = cs.spoken; $('l-code').textContent = cs.known ? (cs.game !== cs.radio ? `${cs.written}, also ${cs.name === cs.game ? cs.radio : cs.game} ${cs.number}` : cs.written) : '';
@@ -252,7 +342,7 @@ function drawLive() {
   drawTop();
   $('listen').textContent = starting ? 'Getting ready' : listening ? 'Stop listening' : 'Start listening'; $('listen').disabled = starting;
   $('listen').classList.toggle('stop', listening); $('meter').hidden = !listening;
-  drawNow(); drawLog(); drawLearn();
+  drawMe(); drawNow(); drawLog(); drawLearn();
 }
 
 $('listen').addEventListener('click', () => { if (listening) { stopListening(); say(''); drawLive(); } else $('before').showModal(); });
@@ -278,7 +368,7 @@ setInterval(() => {
   const p = profile(hearing), was = enough(p), quiet = isQuiet(p);
   p.secs += gone; p.at = now;
   if (Math.floor(now / 5000) !== Math.floor((now - gone * 1000) / 5000)) save('rb.profiles', profiles);
-  if (now - Math.max(lastSound, started) > 60000) say('No sound for a minute. If people are talking, stop and share again with “Also share tab audio” turned on.', true);
+  if (now - Math.max(lastSound, started) > 60000) say(`No sound for a minute. If people are talking, ${app ? 'check that Discord is not muted, and that Readback is allowed to hear this computer in your privacy settings.' : 'stop and share again with “Also share tab audio” turned on.'}`, true);
   else if ($('l-msg').textContent.startsWith('No sound')) say('');
   if (view === 'live') {
     if (was !== enough(p) || quiet !== isQuiet(p)) drawNow(); else { const c = document.querySelector('.count'); if (c) c.textContent = countdown(p); }
@@ -356,16 +446,16 @@ $('flighteye').addEventListener('click', (e) => {
 const eyeMap = new FlightMap($('eye-map'), { onPick: (c) => { picked = c; drawEye(); } });
 function openEye() { drawEye(); poll(); }
 function drawEye() {
-  const mine = findPlane(cs);
+  const me = mine();
   $('eye-off').hidden = hasLive && !(live.error && !live.at);
-  if (!hasLive) { $('eye-off').replaceChildren(h('h2', {}, 'Live flights are not connected'), h('p', {}, 'The site owner needs to add the relay address to config.js. The README explains how.')); $('eye-sum').textContent = ''; return; }
+  if (!hasLive) { $('eye-off').replaceChildren(h('h2', {}, 'Live flights are not connected'), h('p', {}, 'Live flights work in the Readback app. Press Get the app at the top.')); $('eye-sum').textContent = ''; return; }
   if (live.error && !live.at) $('eye-off').replaceChildren(h('h2', {}, 'Live flights are not loading'), h('p', {}, `${live.error} Trying again every few seconds.`));
   const staffed = new Set(live.controllers.filter((c) => c.holder).map((c) => c.airport));
-  Object.assign(eyeMap, { planes: live.planes, mine: mine?.callsign, picked, route: [flight.from, ...flight.route.split(' ').filter((w) => FIXES.some((f) => f[0] === w)), flight.to], staffed });
+  Object.assign(eyeMap, { planes: live.planes, mine: me?.callsign, picked, route: [flight.from, ...flight.route.split(' ').filter((w) => FIXES.some((f) => f[0] === w)), flight.to], staffed });
   eyeMap.draw();
   const n = live.planes.length;
-  $('eye-sum').textContent = !live.at ? 'Loading flights.' : live.error ? `${live.error} Showing flights from ${new Date(live.at).toLocaleTimeString()}.` : `${n} ${n === 1 ? 'flight' : 'flights'} now. ATC at ${staffed.size} ${staffed.size === 1 ? 'airport' : 'airports'}, shown in green. ${mine ? 'You are the yellow plane.' : `${cs.spoken} is not in the game yet.`}`;
-  const p = live.planes.find((x) => x.callsign === picked) || (picked ? null : mine);
+  $('eye-sum').textContent = !live.at ? 'Loading flights.' : live.error ? `${live.error} Showing flights from ${new Date(live.at).toLocaleTimeString()}.` : `${n} ${n === 1 ? 'flight' : 'flights'} now. ATC at ${staffed.size} ${staffed.size === 1 ? 'airport' : 'airports'}, shown in green. ${me ? 'You are the yellow plane.' : `${cs.spoken} is not in the game yet.`}`;
+  const p = live.planes.find((x) => x.callsign === picked) || (picked ? null : me);
   $('eye-pick').replaceChildren(...(p ? [h('h2', {}, p.callsign), h('p', { class: 'small' }, `${p.type}, flown by ${p.pilot}`), h('dl', {}, ...[['Height', `${Math.max(0, Math.round(p.alt)).toLocaleString('en-US')} feet`], ['Speed', `${Math.round(p.speed)} knots`], ['Heading', `${String(p.heading).padStart(3, '0')}°`], [p.ground ? 'On the ground near' : 'Nearest airport', place(nearest(p).icao)]].flatMap(([a, b]) => [h('dt', {}, a), h('dd', {}, b)])), p.emergency && h('p', { class: 'bad' }, 'Emergency')].filter(Boolean) : []));
   const q = $('eye-find').value.toLowerCase(), scroll = $('eye-list').scrollTop;
   const rows = live.planes.filter((x) => `${x.callsign} ${x.pilot} ${x.type}`.toLowerCase().includes(q)).sort((a, b) => a.callsign.localeCompare(b.callsign));
@@ -374,12 +464,12 @@ function drawEye() {
 }
 $('eye-find').addEventListener('input', drawEye);
 $('z-in').addEventListener('click', () => eyeMap.zoom(1.5)); $('z-out').addEventListener('click', () => eyeMap.zoom(1 / 1.5)); $('z-all').addEventListener('click', () => eyeMap.fitAll());
-$('z-me').addEventListener('click', () => { const p = findPlane(cs); if (p) { picked = p.callsign; eyeMap.fit([[p.x - 6000, p.y - 6000], [p.x + 6000, p.y + 6000]]); drawEye(); } else eyeMap.fitRoute(); });
+$('z-me').addEventListener('click', () => { const p = mine(); if (p) { picked = p.callsign; eyeMap.fit([[p.x - 6000, p.y - 6000], [p.x + 6000, p.y + 6000]]); drawEye(); } else eyeMap.fitRoute(); });
 
 let atcAt = 0, polling = false, timer = 0;
 async function poll() {
   clearTimeout(timer);
-  if (hasLive && user && cs && !polling && !document.hidden && ['live', 'eye'].includes(view)) {
+  if (hasLive && user && cs && !polling && (!document.hidden || app || popsOn()) && ['live', 'eye', 'plan'].includes(view)) {
     polling = true;
     const wantAtc = Date.now() - atcAt > 20000; if (wantAtc) atcAt = Date.now();
     await Promise.all([refreshPlanes(), wantAtc && refreshAtc()]); polling = false;
@@ -389,13 +479,15 @@ async function poll() {
       if (now && p.controller && p.controller !== now && !now.split(',').some((n) => p.controller.split(',').includes(n))) { profiles[icao] = { ...newProfile(), controller: now, changed: true }; save('rb.profiles', profiles); drawNow(); }
       else if (now) p.controller = now;
     }
-    if (view === 'live') { drawTop(); drawLearn(); if (!document.activeElement?.id?.startsWith('fill-')) drawNext(); } if (view === 'eye') drawEye();
+    track();
+    if (view === 'live') { drawTop(); drawMe(); drawLearn(); if (!document.activeElement?.id?.startsWith('fill-')) drawNext(); } if (view === 'eye') drawEye();
   }
-  timer = setTimeout(poll, view === 'eye' ? 5000 : 15000);
+  timer = setTimeout(poll, 5000);
 }
 document.addEventListener('visibilitychange', () => !document.hidden && poll());
 
 /* ---------- start ---------- */
+drawPops(); $('in-app').hidden = !app; $('in-web').hidden = !!app; for (const e of document.querySelectorAll('.get')) { e.hidden = !!app; e.addEventListener('click', (x) => { x.preventDefault(); $('get').showModal(); }); } $('noget').addEventListener('click', () => $('get').close()); $('go').textContent = app ? 'Start' : 'Choose tab';
 $('preview').hidden = !IS_LOCAL; $('tab-map').hidden = !hasLive;
 document.fonts?.ready.then(() => { eyeMap.draw(); planMap.draw(); });
 finishSignIn().then((u) => (u ? enter(u) : go('signin'))).catch((e) => { go('signin'); $('signin-msg').textContent = e.message; }).finally(poll);

@@ -38,19 +38,29 @@ Open http://localhost:5173 and press **Preview on this computer**. The live map 
 
 Never put the client secret in this project. It is not needed.
 
-### Optional: turn on the live map
+### The app
 
-You can skip this. FlightEye, Live ATC and the flight plan maker all work without it.
+The app shows this same website, so most updates only need the website files. It adds what a website is not allowed to do:
 
-ATC24's live data does not let other websites read it directly, so a small free relay passes it on.
+- reads ATC24's live data, so it finds your plane, your stand and the ATIS, and loads the flight plan you file in Discord
+- hears the computer's sound, so you can use the normal Discord app
+- shows pop-ups over the game with what to do and what to say
 
-1. Make a free [Cloudflare](https://dash.cloudflare.com) account and create a Worker.
-2. Replace its code with everything in `worker/worker.js` and deploy it.
-3. Copy its address into `liveDataUrl` in `config.js`.
+Put `Readback-Mac.zip` and `Readback-Windows.zip` in a GitHub release (Releases, Draft a new release). Keep those exact names, or the download buttons stop working. To build them again, see the top of `app/build.mjs`.
 
-ATC24 can change or limit this data. Check their rules for developers before you share the site widely.
+The app is not registered with Apple or Microsoft, so both show a warning the first time.
+
+### Optional: live data on the website too
+
+ATC24's live data does not let other websites read it directly. A small free relay can pass it on: put `worker/worker.js` in a free [Cloudflare](https://dash.cloudflare.com) Worker and copy its address into `liveDataUrl` in `config.js`. The app does not need this.
+
+ATC24 can change or limit this data. Check their rules for developers before you share it widely.
 
 ## How to use it
+
+In the app: join the voice channel in Discord, type your Roblox username, then press **Start listening**.
+
+On the website:
 
 1. Open `discord.com/app` in a Chrome or Edge tab and join the ATC voice channel there.
 2. In Readback press **Start listening**, choose that tab, and turn on **Also share tab audio**.
@@ -64,6 +74,7 @@ ATC24 can change or limit this data. Check their rules for developers before you
 - **How it follows you.** Discord does not tell websites which channel you are in, so Readback goes by what it hears: who ATC sends you to, and the name people say on the radio. If it picks the wrong one, choose the right one in the list.
 - **Privacy.** Sound is turned into text in your browser. It is not saved or uploaded. Other people are in the channel, so check that the server's rules allow live captions.
 - **Why FlightEye opens in its own window.** Its owners have blocked other websites from showing it inside a page. If they ever allow your site, it can be moved inside.
+- **Stands.** Positions are measured from the official ground charts and are close, not exact. "Around stand 7" means check the number on the ground. Small airports have no stand numbers.
 - **It can mishear.** If you are unsure, ask ATC to say again.
 - **The sign-in is a front door, not a lock.** On a GitHub site all code is public, so it cannot truly keep someone out.
 
@@ -77,8 +88,10 @@ node --test tests/
 
 Airport, waypoint and flight plan facts were checked against ATC24's live feed and these community projects: [atc24radar](https://github.com/t-arpin/atc24radar), [24SPY](https://github.com/tiaguinho2009/24SPY), [ATC-24 Flight Plan Generator](https://github.com/DragonFishLIVE/atc24flightplangenerator.github.io). Map positions are approximate. Speech recognition uses [Whisper](https://huggingface.co/onnx-community/whisper-base.en) through [Transformers.js](https://github.com/huggingface/transformers.js).
 
+The stand and taxiway positions in `js/stands.js` are also measured from the PTFS ground charts, and were lined up with the game using [ATC24 Radar](https://atc24-radar-mauve.vercel.app).
+
 ## Changing the code
 After editing anything in `js/`, `css/`, `config.js` or `map.webp`, run `node version.mjs` before uploading. It gives the files a new version number, so nobody's browser mixes old and new files.
 
 ## Map licence
-The PTFS Charts are available at https://github.com/Treelon/ptfs-charts, and are licensed under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). `map.webp` is their enroute chart, cropped and coloured in, and is shared under the same licence. The chart is not to scale. Waypoints that ATC24 uses but the chart does not print are placed approximately.
+The PTFS Charts are available at https://github.com/Treelon/ptfs-charts, and are licensed under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). `map.webp` is their enroute chart, cropped and coloured in. `js/stands.js` is measured from their ground charts. Both are shared under the same licence. The chart is not to scale. Waypoints that ATC24 uses but the chart does not print are placed approximately.
