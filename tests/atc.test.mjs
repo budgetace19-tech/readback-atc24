@@ -250,3 +250,10 @@ test('takeoff is not left to do once airborne', () => {
   assert.deepEqual(carryOver(i('runway 25L, cleared for takeoff'), i('turn right heading 030')).map((x) => x.kind), []);
   assert.deepEqual(carryOver(i('runway 25L, cleared for takeoff'), i('contact Rockford Center on 124.85')).map((x) => x.kind), []);
 });
+
+import { readFileSync } from 'node:fs';
+import { version, stamp } from '../version.mjs';
+test('index.html carries the current version', () => {
+  const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  assert.equal(html, stamp(html, version()), 'run: node version.mjs');
+});

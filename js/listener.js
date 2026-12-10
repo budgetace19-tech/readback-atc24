@@ -48,7 +48,7 @@ export class Listener {
   loadModel(model) {
     if (this.model === model) return this.loading;
     this.worker?.terminate(); this.jobs.clear(); this.model = model;
-    this.worker = new Worker(new URL('./whisper-worker.js', import.meta.url), { type: 'module' });
+    this.worker = new Worker(new URL(`./whisper-worker.js${new URL(import.meta.url).search}`, import.meta.url), { type: 'module' });
     this.loading = new Promise((done, fail) => {
       const broke = (message) => { this.model = null; fail(new Error(message)); };
       this.worker.onerror = () => broke('The speech model could not start. Check your internet connection and try again.');

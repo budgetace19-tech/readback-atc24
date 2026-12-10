@@ -77,5 +77,8 @@ node --test tests/
 
 Airport, waypoint and flight plan facts were checked against ATC24's live feed and these community projects: [atc24radar](https://github.com/t-arpin/atc24radar), [24SPY](https://github.com/tiaguinho2009/24SPY), [ATC-24 Flight Plan Generator](https://github.com/DragonFishLIVE/atc24flightplangenerator.github.io). Map positions are approximate. Speech recognition uses [Whisper](https://huggingface.co/onnx-community/whisper-base.en) through [Transformers.js](https://github.com/huggingface/transformers.js).
 
+## Changing the code
+After editing anything in `js/`, `css/`, `config.js` or `map.webp`, run `node version.mjs` before uploading. It gives the files a new version number, so nobody's browser mixes old and new files.
+
 ## Map licence
 The PTFS Charts are available at https://github.com/Treelon/ptfs-charts, and are licensed under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). `map.webp` is their enroute chart, cropped and coloured in, and is shared under the same licence. The chart is not to scale. Waypoints that ATC24 uses but the chart does not print are placed approximately.
