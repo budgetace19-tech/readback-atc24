@@ -2,7 +2,7 @@
 export const CONFIG = {
   // Discord Developer Portal > your application > OAuth2 > Client ID.
   // Never put a client SECRET in this file. The site does not need one.
-  discordClientId: '',
+  discordClientId: '1580373890750881844',
 
   // Address of your relay (worker/worker.js), for example
   // 'https://atc24-relay.yourname.workers.dev'. Optional: it adds the Live map tab
