@@ -28,24 +28,25 @@ export const AIRPORTS = {
   ISAU: ap('Sauthemptona', -45169, 28802, '8 26', { GND: '130.880', TWR: '118.200', APP: '122.730', CTR: '127.825' }, ['southampton', 'sauthamptona', 'southamptona']),
 };
 
-export const POSITIONS = { DEL: 'Delivery', GND: 'Ground', TWR: 'Tower', APP: 'Approach', CTR: 'Control' };
+export const POSITIONS = { DEL: 'Delivery', GND: 'Ground', TWR: 'Tower', APP: 'Approach', CTR: 'Center' };
 
-// [three-letter code, what it is called in ATC24, other ways the AI may hear it]
+// [code for flight plans, name in the game, other ways the AI may hear it, real radio name]
+// Controllers use either name, so both are always accepted.
 export const AIRLINES = [
-  ['EZY', 'Hard', 'heart hart card yard easy easyjet harred hired'], ['EIN', 'Shamrock', ''], ['ACA', 'Air Canadian', 'air canada'],
-  ['AAL', 'Americano', 'american'], ['BAW', 'Speedbird', 'speed bird'], ['DAL', 'Belta', 'delta airlines belter'],
-  ['JBU', 'JetBloo', 'jetblue jet blue'], ['QFA', 'Oantas', 'qantas'], ['QTR', 'Oatari', 'qatari'],
-  ['SAS', 'Scandialien', 'scandinavian'], ['NKS', 'Sprit Wings', 'spirit wings'], ['THY', 'Turkey', 'turkish'],
-  ['RYS', 'BizzAir', 'wizz air biz air'], ['AFR', 'AirFrans', 'airfrance air france'], ['CFG', 'Doncor', 'condor'],
-  ['LOT', 'PolKot', 'pollot polcot'], ['DLH', 'Lifthansa', 'lufthansa'], ['UAE', 'Emarates', 'emirates'],
-  ['KAL', 'KoreenAir', 'korean air koreanair'], ['EXS', 'Channex', ''], ['RYR', 'Byanair', 'ryanair'],
-  ['SWA', 'Northeast', 'southwest'], ['TOM', 'TomJet', 'tom jet thomjet'], ['KLM', 'KLN', 'klm'],
-  ['BTI', 'AirBalistic', 'airbaltic air ballistic'], ['SIA', 'Singadoor', 'singapore'], ['CPA', 'Cafey', 'cathay cafe'],
-  ['THA', 'Thay', 'thai tie'], ['ANZ', 'OldZealand', 'old zealand'], ['NYT', 'BetiAirlines', 'yeti airlines'],
-  ['SWR', 'Bliss', 'swiss'], ['UAL', 'Reunited', 'united'], ['WAD', 'Vulcan', ''], ['BGA', 'Supertransport', 'super transport'],
-  ['BEE', 'Jersey', ''], ['FDX', 'Tedex', 'fedex ted ex'], ['UPS', 'Sus', 'ups'], ['DHV', 'Worldstar', 'world star'],
-  ['GPG', 'GolfPapaGolf', ''], ['ADB', 'Antonov Bureau', 'antonov'], ['PAA', 'Clipper', ''], ['IBE', 'IDERIA', 'iberia'],
-  ['BRO', 'Broadsword', ''], ['CEB', 'CEDU AIR', 'cebu air'], ['AFL', 'AEROFLAT', 'aeroflot'], ['AZU', 'AZOL', 'azul'],
+  ['EZY', 'Hard', 'heart hart card yard easy easyjet harred hired', 'Easy'], ['EIN', 'Shamrock', ''], ['ACA', 'Air Canadian', 'air canada', 'Air Canada'],
+  ['AAL', 'Americano', 'american', 'American'], ['BAW', 'Speedbird', 'speed bird'], ['DAL', 'Belta', 'delta airlines belter', 'Delta'],
+  ['JBU', 'JetBloo', 'jetblue jet blue', 'JetBlue'], ['QFA', 'Oantas', 'qantas', 'Qantas'], ['QTR', 'Oatari', 'qatari', 'Qatari'],
+  ['SAS', 'Scandialien', 'scandinavian', 'Scandinavian'], ['NKS', 'Sprit Wings', 'spirit wings', 'Spirit Wings'], ['THY', 'Turkey', 'turkish', 'Turkish'],
+  ['RYS', 'BizzAir', 'wizz air biz air'], ['AFR', 'AirFrans', 'airfrance air france', 'Air France'], ['CFG', 'Doncor', 'condor', 'Condor'],
+  ['LOT', 'PolKot', 'pollot polcot', 'Lot'], ['DLH', 'Lifthansa', 'lufthansa', 'Lufthansa'], ['UAE', 'Emarates', 'emirates', 'Emirates'],
+  ['KAL', 'KoreenAir', 'korean air koreanair', 'Korean Air'], ['EXS', 'Channex', ''], ['RYR', 'Byanair', 'ryanair', 'Ryanair'],
+  ['SWA', 'Northeast', 'southwest', 'Southwest'], ['TOM', 'TomJet', 'tom jet thomjet', 'Tomjet'], ['KLM', 'KLN', 'klm', 'KLM'],
+  ['BTI', 'AirBalistic', 'airbaltic air ballistic', 'Air Baltic'], ['SIA', 'Singadoor', 'singapore', 'Singapore'], ['CPA', 'Cafey', 'cathay cafe', 'Cathay'],
+  ['THA', 'Thay', 'thai tie', 'Thai'], ['ANZ', 'OldZealand', 'old zealand', 'New Zealand'], ['NYT', 'BetiAirlines', 'yeti airlines'],
+  ['SWR', 'Bliss', 'swiss', 'Swiss'], ['UAL', 'Reunited', 'united', 'United'], ['WAD', 'Vulcan', ''], ['BGA', 'Supertransport', 'super transport'],
+  ['BEE', 'Jersey', ''], ['FDX', 'Tedex', 'fedex ted ex', 'FedEx'], ['UPS', 'Sus', 'ups', 'UPS'], ['DHV', 'Worldstar', 'world star'],
+  ['GPG', 'GolfPapaGolf', ''], ['ADB', 'Antonov Bureau', 'antonov'], ['PAA', 'Clipper', ''], ['IBE', 'IDERIA', 'iberia', 'Iberia'],
+  ['BRO', 'Broadsword', ''], ['CEB', 'CEDU AIR', 'cebu air', 'Cebu'], ['AFL', 'AEROFLAT', 'aeroflot', 'Aeroflot'], ['AZU', 'AZOL', 'azul', 'Azul'],
   ...'Apollo Baron Cobra Dolphin Eagle Firebird Gyro Havoc Iceberg Jester Kestral Lancer Mantis Nitro Osprey Python Quake Raider Striker Talon Uplift Vixen Warlock Xenon Yeti Zenith'
     .split(' ').map((n) => [n.toUpperCase(), n, '']),
 ];
@@ -55,3 +56,13 @@ export const AIRCRAFT = ['Airbus A220', 'Airbus A320', 'Airbus A330', 'Airbus A3
   'Boeing 777', 'Boeing 777 Cargo', 'Boeing 787', 'Bombardier CRJ700', 'Bombardier Learjet', 'Bombardier Q400', 'C-130 Hercules',
   'Cessna 172', 'Cessna 182', 'Cessna 402', 'Cessna Caravan', 'Concorde', 'DHC-6 Twin Otter', 'Diamond DA50', 'E190',
   'F-16 Fighting Falcon', 'F-22 Raptor', 'KC-767', 'McDonnell Douglas MD-11', 'McDonnell Douglas MD-90', 'Piper Cub', 'Piper PA-28'];
+
+// The eight center areas. In ATC24 the center covers any airport below it that has no controller.
+const area = (code, name, freq, airports, also = []) => ({ code, name, freq, airports: airports.split(' '), also });
+export const CENTERS = [
+  area('IRCC', 'Rockford', '124.850', 'IRFD IMLR IGAR ITRC IBLT', ['chicago']), area('ISCC', 'Sauthemptona', '127.825', 'ISAU', ['southampton']),
+  area('IGCC', 'Grindavik', '126.750', 'IKFL ITEY', ['keflavik', 'reykjavik']), area('IOCC', 'Orenji', '132.300', 'ITKO IDCS IBRD', ['tokyo', 'orange', 'orangey', 'orenjii']),
+  area('IPCC', 'Perth', '135.250', 'IPPH ILKL'), area('IZCC', 'Izolirani', '124.650', 'IZOL IJAF ISCM'),
+  area('ICCC', 'Cyprus', '126.300', 'ILAR IIAB IHEN IPAP IBAR', ['nicosia', 'larnaca']), area('IBCC', 'Barthelemy', '128.600', 'IBTH', ['saint barthelemy', 'saint barts', 'barts']),
+];
+export const centerOf = (icao) => CENTERS.find((c) => c.airports.includes(icao));

@@ -3,9 +3,11 @@
 Listens to your ATC24 voice channel, writes down what the controller says, and shows what you need to do in plain words.
 
 - **Live ATC:** your instructions as airport signs, what to say back, and a log of every call
-- **10-minute learning:** for the airport you leave from and the one you are going to
+- **Ready light:** red means not ready, yellow means working, green means ready to go. It turns green after about a minute, or sooner once it has heard enough
+- **Follows your frequency:** it works out every controller on your route, hears when you change channel, and moves with you
 - **Callsigns:** type `EZY1581` or `HARD1581`, it knows they are the same flight
-- **Flight plan maker:** route on a map, and a `/createflightplan` command to copy
+- **Flight plan maker:** your route on the official PTFS chart, the controllers you will pass, and a `/createflightplan` command to copy
+- **What to do next:** 13 steps from clearance to parking. Each shows what to say and what ATC will answer, and moves on by itself when it hears your instruction. The wording follows the community [ATC24 pilot guide](https://atc24guides.pages.dev/)
 - **FlightEye:** one click opens the real [flighteye.org](https://flighteye.org) beside Readback
 - **Live map (optional):** a simple map of everyone flying, with ATC on duty
 
@@ -58,7 +60,8 @@ ATC24 can change or limit this data. Check their rules for developers before you
 ## Good to know
 
 - **Discord sign-in does not let a website hear a voice channel.** Discord has no permission for that. The sound comes from the tab you share.
-- **What learning does.** In the 10 minutes it learns how long this controller pauses, how loud they are, and which runways and taxiways they use. It uses the pauses and loudness to split calls correctly. It does not retrain the speech model. Learning is kept for 6 hours and starts again if live data shows a new controller.
+- **What learning does.** It learns how long this controller pauses, how loud they are, and which runways and taxiways they use. It uses the pauses and loudness to split calls correctly. It does not retrain the speech model. Green needs one minute with at least one voice heard, or four ATC calls with 12 seconds of speech. Learning is kept for 6 hours and starts again if live data shows a new controller.
+- **How it follows you.** Discord does not tell websites which channel you are in, so Readback goes by what it hears: who ATC sends you to, and the name people say on the radio. If it picks the wrong one, choose the right one in the list.
 - **Privacy.** Sound is turned into text in your browser. It is not saved or uploaded. Other people are in the channel, so check that the server's rules allow live captions.
 - **Why FlightEye opens in its own window.** Its owners have blocked other websites from showing it inside a page. If they ever allow your site, it can be moved inside.
 - **It can mishear.** If you are unsure, ask ATC to say again.
@@ -73,3 +76,6 @@ node --test tests/
 ## Credits
 
 Airport, waypoint and flight plan facts were checked against ATC24's live feed and these community projects: [atc24radar](https://github.com/t-arpin/atc24radar), [24SPY](https://github.com/tiaguinho2009/24SPY), [ATC-24 Flight Plan Generator](https://github.com/DragonFishLIVE/atc24flightplangenerator.github.io). Map positions are approximate. Speech recognition uses [Whisper](https://huggingface.co/onnx-community/whisper-base.en) through [Transformers.js](https://github.com/huggingface/transformers.js).
+
+## Map licence
+The PTFS Charts are available at https://github.com/Treelon/ptfs-charts, and are licensed under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). `map.webp` is their enroute chart, cropped and coloured in, and is shared under the same licence. The chart is not to scale. Waypoints that ATC24 uses but the chart does not print are placed approximately.

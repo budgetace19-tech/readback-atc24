@@ -20,7 +20,7 @@ export async function refreshAtc() {
       dep: (/DEP RWY ([\dLRC ]+?)(?= ARR|\n|$)/.exec(x.content) || [])[1], arr: (/ARR RWY ([\dLRC ]+)/.exec(x.content) || [])[1]?.trim(), qnh: (/\b([QA]\d{4})\b/.exec(x.content) || [])[1] }]));
   } catch (e) { live.error = `Live data is not answering (${e.message}).`; }
 }
-export const findPlane = (cs) => cs && live.planes.find((p) => p.callsign.toLowerCase().replace(/[^a-z0-9]/g, '') === `${cs.name}${cs.number}`.toLowerCase().replace(/[^a-z0-9]/g, ''));
+export const findPlane = (cs) => cs && live.planes.find((p) => p.callsign.toLowerCase().replace(/[^a-z0-9]/g, '') === `${cs.game}${cs.number}`.toLowerCase().replace(/[^a-z0-9]/g, ''));
 export const controllersAt = (icao) => live.controllers.filter((c) => c.airport === icao && c.holder);
 export function nearest(p) {
   let best = null, d = Infinity;

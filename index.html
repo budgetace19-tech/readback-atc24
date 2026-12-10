@@ -66,6 +66,7 @@
   <div class="cols">
     <div class="main">
       <div id="now" class="now" aria-live="polite"></div>
+      <section id="next" class="next" aria-labelledby="next-h"></section>
       <div class="controls">
         <button class="btn" id="listen">Start listening</button>
         <button class="btn quiet" id="practice">Practice</button>
@@ -73,8 +74,8 @@
         <p class="msg" id="l-msg" role="status"></p>
       </div>
       <div class="learn">
-        <h2>Learn each controller for 10 minutes</h2>
-        <p>Join the voice channel and only listen. Pick the airport you are hearing. Time is saved if you switch.</p>
+        <h2>Controllers on your route</h2>
+        <p>When you change frequency, I hear it and move with you. If I get it wrong, pick the right one.</p>
         <div id="learn"></div>
       </div>
     </div>
@@ -82,6 +83,7 @@
       <div class="log-head"><h2>What ATC said</h2>
         <div class="seg" role="group" aria-label="Which calls to show"><button data-show="all" aria-pressed="true">All</button><button data-show="mine" aria-pressed="false">For me</button></div></div>
       <ol id="log"></ol>
+      <div id="replies" hidden><h2>How pilots answer here</h2><ul></ul></div>
       <form id="type-form"><input id="typed" aria-label="Type what ATC said" placeholder="Missed it? Type what ATC said" autocomplete="off"><button class="btn quiet">Read it</button></form>
       <details><summary>Listening settings</summary>
         <label for="model">Speech model</label>
@@ -113,7 +115,11 @@
       <p class="msg bad" id="p-msg" role="alert"></p>
     </form>
     <div>
-      <div class="mapbox plan-map"><canvas id="plan-map" aria-label="Map of your route"></canvas></div>
+      <div class="mapbox plan-map"><canvas id="plan-map" aria-label="Your route on the official PTFS chart"></canvas>
+        <div class="zoom"><button type="button" id="pz-in" aria-label="Zoom in">+</button><button type="button" id="pz-out" aria-label="Zoom out">−</button><button type="button" id="pz-all">All</button><button type="button" id="pz-route">Route</button></div></div>
+      <p class="credit">Official <a href="https://github.com/Treelon/ptfs-charts" target="_blank" rel="noopener">PTFS chart</a>, cropped and coloured in, under <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener">CC BY-SA 4.0</a></p>
+      <h2>Controllers on this route</h2>
+      <ol id="p-stops"></ol>
       <h2>Discord command</h2>
       <pre id="p-out"></pre>
       <div class="controls"><button class="btn" id="copy">Copy command</button><button class="btn quiet" id="use">Use for this flight</button><p class="msg" id="copy-msg" role="status"></p></div>

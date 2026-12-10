@@ -1,16 +1,18 @@
 // One map, used by the live map (planes) and the flight plan maker (route).
 import { AIRPORTS } from './data.js';
 import { FIXES } from './fixes.js';
+import { CHART, PRINTED, ADDED } from './chart.js';
+import { spot } from './trip.js';
 const point = (n) => { const a = AIRPORTS[n]; if (a) return a.x === null ? null : [a.x, a.y]; const f = FIXES.find((x) => x[0] === n); return f ? [f[1], f[2]] : null; };
 
-/** Picks waypoints that lie close to the straight line between two airports. */
+/** Picks waypoints printed on the chart that lie close to the straight line between two airports. */
 export function suggestRoute(from, to) {
-  const a = point(from), b = point(to);
+  const a = spot(from), b = spot(to);
   if (!a || !b || from === to) return [];
   const len = Math.hypot(b[0] - a[0], b[1] - a[1]), ux = (b[0] - a[0]) / len, uy = (b[1] - a[1]) / len;
-  const near = FIXES.map(([n, x, y]) => ({ n, along: (x - a[0]) * ux + (y - a[1]) * uy, off: Math.abs((x - a[0]) * uy - (y - a[1]) * ux) }))
-    .filter((f) => f.along > len * 0.12 && f.along < len * 0.9 && f.off < Math.min(5000, len * 0.15));
-  const steps = Math.min(5, Math.max(1, Math.round(len / 11000))), out = [];
+  const near = FIXES.filter(([n]) => PRINTED[n]).map(([n]) => { const [x, y] = PRINTED[n]; return { n, along: (x - a[0]) * ux + (y - a[1]) * uy, off: Math.abs((x - a[0]) * uy - (y - a[1]) * ux) }; })
+    .filter((f) => f.along > len * 0.12 && f.along < len * 0.9 && f.off < Math.min(65, len * 0.15));
+  const steps = Math.min(5, Math.max(1, Math.round(len / 140))), out = [];
   for (let i = 0; i < steps; i++) {
     const lo = len * (0.12 + (0.78 * i) / steps), hi = len * (0.12 + (0.78 * (i + 1)) / steps);
     const best = near.filter((f) => f.along >= lo && f.along < hi).sort((p, q) => p.off - q.off)[0];
@@ -20,7 +22,10 @@ export function suggestRoute(from, to) {
 }
 
 export class FlightMap {
-  constructor(canvas, { onPick } = {}) {
+  /** chart: draw on the official PTFS chart, in chart positions, instead of live aircraft positions. */
+  constructor(canvas, { onPick, chart } = {}) {
+    this.pt = chart ? spot : point; this.s = chart ? 0.0125 : 1;
+    if (chart) { this.img = new Image(); this.img.onload = () => this.draw(); this.img.src = CHART.src; }
     this.c = canvas; this.g = canvas.getContext('2d'); this.view = null; this.planes = []; this.route = []; this.staffed = new Set(); this.onPick = onPick;
     this.ro = new ResizeObserver(() => this.draw()); this.ro.observe(canvas);
     const at = (e) => { const r = canvas.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
@@ -50,13 +55,13 @@ export class FlightMap {
   fit(points) {
     const ps = points.filter(Boolean); if (!ps.length || !this.c.clientWidth) return;
     const xs = ps.map((p) => p[0]), ys = ps.map((p) => p[1]), x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
-    this.view = { x: (x0 + x1) / 2, y: (y0 + y1) / 2, k: Math.min((this.c.clientWidth - 110) / Math.max(6000, x1 - x0), (this.c.clientHeight - 80) / Math.max(6000, y1 - y0)) };
+    this.view = { x: (x0 + x1) / 2, y: (y0 + y1) / 2, k: Math.min((this.c.clientWidth - 110) / Math.max(6000 * this.s, x1 - x0), (this.c.clientHeight - 80) / Math.max(6000 * this.s, y1 - y0)) };
     this.draw();
   }
-  fitAll() { this.fit(Object.keys(AIRPORTS).map(point)); }
-  fitRoute() { this.fit(this.route.map(point)); }
+  fitAll() { this.fit(this.img ? [[CHART.x + 40, CHART.y + 30], [CHART.x + CHART.w - 40, CHART.y + CHART.h - 30]] : Object.keys(AIRPORTS).map(point)); }
+  fitRoute() { const p = this.route.map(this.pt).filter(Boolean); if (p.length > 1) this.fit(p); else this.fitAll(); }
   zoom(f, [px, py] = [this.w / 2, this.h / 2]) {
-    if (!this.view) return; const v = this.view, k = Math.min(0.12, Math.max(0.002, v.k * f));
+    if (!this.view) return; const v = this.view, k = Math.min(0.12 / this.s / (this.img ? 2.4 : 1), Math.max(0.002 / this.s, v.k * f));
     v.x += (px - this.w / 2) * (1 / v.k - 1 / k); v.y += (py - this.h / 2) * (1 / v.k - 1 / k); v.k = k; this.draw();
   }
   draw() {
@@ -68,19 +73,24 @@ export class FlightMap {
     const css = getComputedStyle(c), col = (n) => css.getPropertyValue(n).trim();
     const ink = col('--map-ink'), dim = col('--map-dim'), you = col('--yellow'), stop = col('--red'), go = col('--map-go');
     g.setTransform(d, 0, 0, d, 0, 0); g.clearRect(0, 0, w, h); g.lineJoin = 'round';
+    if (this.img) { g.fillStyle = '#86b9e4'; g.fillRect(0, 0, w, h); if (this.img.naturalWidth) g.drawImage(this.img, this.X(CHART.x), this.Y(CHART.y), CHART.w * this.view.k, CHART.h * this.view.k); }
     const boxes = [];
     const label = (t, x, y, color, font, must) => {
       g.font = font; const tw = g.measureText(t).width; let lx = x + 9, ly = y + 4;
       if (lx + tw > w - 4) lx = x - 9 - tw;
       const b = [lx - 2, ly - 13, lx + tw + 2, ly + 4];
       if (!must && boxes.some((o) => b[0] < o[2] && b[2] > o[0] && b[1] < o[3] && b[3] > o[1])) return;
-      boxes.push(b); g.lineWidth = 4; g.strokeStyle = col('--map'); g.strokeText(t, lx, ly); g.fillStyle = color; g.fillText(t, lx, ly);
+      boxes.push(b); g.lineWidth = 4; g.strokeStyle = this.img ? '#fff' : col('--map'); g.strokeText(t, lx, ly); g.fillStyle = color; g.fillText(t, lx, ly);
     };
-    const rp = this.route.map((n) => [n, point(n)]).filter((p) => p[1]);
+    const rp = this.route.map((n) => [n, this.pt(n)]).filter((p) => p[1]);
     if (rp.length > 1) {
       g.beginPath(); rp.forEach(([, p], i) => g[i ? 'lineTo' : 'moveTo'](this.X(p[0]), this.Y(p[1])));
       g.strokeStyle = '#17191a'; g.lineWidth = 8; g.stroke(); g.strokeStyle = you; g.lineWidth = 4; g.stroke();
-      rp.forEach(([n, p]) => { if (!AIRPORTS[n]) { g.fillStyle = you; g.beginPath(); g.arc(this.X(p[0]), this.Y(p[1]), 5, 0, 7); g.fill(); label(n, this.X(p[0]), this.Y(p[1]), ink, '700 14px Overpass, sans-serif', true); } });
+      rp.forEach(([n, p]) => { if (!AIRPORTS[n]) { g.fillStyle = you; g.strokeStyle = '#17191a'; g.lineWidth = 2; g.beginPath(); g.arc(this.X(p[0]), this.Y(p[1]), 6, 0, 7); g.fill(); g.stroke(); if (!this.img || this.view.k < 0.75 || ADDED[n]) label(n, this.X(p[0]), this.Y(p[1]), this.img ? '#17191a' : ink, '700 14px Overpass, sans-serif', true); } });
+    }
+    if (this.img) { // the chart already prints every name, so only mark the two ends
+      for (const [n, p] of rp) if (AIRPORTS[n]) { const x = this.X(p[0]), y = this.Y(p[1]); g.fillStyle = you; g.strokeStyle = '#17191a'; g.lineWidth = 2.5; g.fillRect(x - 7, y - 7, 14, 14); g.strokeRect(x - 7, y - 7, 14, 14); label(AIRPORTS[n].name, x + 3, y, '#17191a', '800 17px Overpass, sans-serif', true); }
+      return;
     }
     for (const p of this.planes) {
       const x = this.X(p.x), y = this.Y(p.y); if (x < -30 || y < -30 || x > w + 30 || y > h + 30) continue;
